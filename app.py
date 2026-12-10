@@ -2,7 +2,6 @@ import json
 import sqlite3
 from pathlib import Path
 from typing import Any, Dict
-
 import pandas as pd
 import streamlit as st
 import yaml
@@ -12,7 +11,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 
 
-# 1. Загрузка данных из файлов в локальный DWH (SQLite)
+# 1. Загрузка данных из файлов в локальный DWH (на SQLite)
 @st.cache_resource
 def init_dwh_from_files():
     conn = sqlite3.connect(":memory:", check_same_thread=False)
@@ -41,7 +40,7 @@ class SemanticQuery(BaseModel):
     filters: Dict[str, Any] = Field(default_factory=dict)
 
 
-# 3. Детерминированный программный калькулятор (SQL Builder)
+# 3. Калькулятор (SQL Builder)
 def execute_deterministic_calc(conn, query: SemanticQuery, user_region: str):
     metric = next((m for m in CATALOG if m["metric_id"] == query.metric_id), None)
     if not metric:
@@ -50,7 +49,7 @@ def execute_deterministic_calc(conn, query: SemanticQuery, user_region: str):
     where_clauses = []
     params = []
 
-    # Принудительный фильтр прав доступа (Row-Level Security)
+    # Принудительный фильтр прав доступа
     if user_region != "Все регионы (Финдиректор)":
         where_clauses.append("region = ?")
         params.append(user_region)
@@ -86,7 +85,7 @@ def verify_numbers_in_text(text: str, expected_val: float) -> bool:
     )
 
 
-# --- Интерфейс Streamlit ---
+# --- Streamlit ---
 st.set_page_config(page_title="Enterprise AI Analyst MVP", layout="wide")
 st.title("Корпоративный ИИ-аналитик (Concept MVP)")
 st.caption(
@@ -108,10 +107,10 @@ with st.sidebar:
     )
 
 preset = st.radio(
-    "Выберите сценарий из Solution Design:",
+    "Выберите сценарий из Solution Design Demo:",
     [
-        "1. Прямой расчет KPI: Какая чистая маржа по категории Гидравлика за 2026-Q3?",
-        "2. Поиск причин (DWH + RAG): Почему в октябре упали отгрузки по ООО «БалтСтройМеханизация»?",
+        "1. Расчет KPI: Какая чистая маржа по категории Гидравлика за 2026-Q3?",
+        "2. Поиск причин (корпоративное хранилище + RAG): Почему в октябре упали отгрузки по ООО «БалтСтройМеханизация»?",
         "3. Неоднозначность: Покажи количество новых контрагентов за этот год",
     ],
 )
