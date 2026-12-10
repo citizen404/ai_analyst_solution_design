@@ -1,0 +1,27 @@
+metrics:
+  - metric_id: net_margin_rub
+    name: "Чистая маржа"
+    synonyms: ["маржа", "чистая прибыль", "маржинальный доход"]
+    description: "Выручка от реализации без НДС за вычетом себестоимости закупки, возвратов и транспортных расходов."
+    formula_sql: "SUM(revenue_no_vat - cogs - returns_amount - logistics_cost)"
+    source_table: "mart_sales_daily"
+    business_rules: "Исключены внутренние перемещения между складами и гарантийные замены."
+    required_filters: ["period"]
+
+  - metric_id: new_clients_crm
+    name: "Новые контрагенты (Воронка продаж)"
+    synonyms: ["новые клиенты", "привлечение клиентов"]
+    description: "Количество уникальных B2B-компаний, переданных в квалификацию в CRM за период."
+    formula_sql: "COUNT(DISTINCT client_id)"
+    source_table: "mart_clients_crm"
+    business_rules: "Учитывается по дате создания карточки контрагента и первичного запроса КП."
+    required_filters: ["period"]
+
+  - metric_id: new_clients_erp
+    name: "Новые контрагенты (Факт отгрузки)"
+    synonyms: ["новые клиенты", "активные покупатели"]
+    description: "Количество контрагентов, по которым проведена первая оплаченная реализация в ERP."
+    formula_sql: "COUNT(DISTINCT client_id)"
+    source_table: "mart_sales_daily"
+    business_rules: "Учитывается по дате первой проводки УПД и поступления оплаты."
+    required_filters: ["period"]
