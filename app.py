@@ -12,13 +12,14 @@ DATA_DIR = BASE_DIR / "data"
 
 
 # 1. Загрузка данных из файлов в локальный DWH (на SQLite)
-@st.cache_resource
+@st.cache_resource # не пересоздавать заново
 def init_dwh_from_files():
-    conn = sqlite3.connect(":memory:", check_same_thread=False)
+    conn = sqlite3.connect(":memory:", check_same_thread=False) # поднимаем в памяти
     df_sales = pd.read_csv(DATA_DIR / "mart_sales_daily.csv")
-    df_sales.to_sql("mart_sales_daily", conn, index=False, if_exists="replace")
+    df_sales.to_sql("mart_sales_daily", conn, index=False, if_exists="replace") # конвертация csv
     return conn
 
+# подгружаем Каталог показателей и базу знаний 
 
 def load_catalog():
     with open(BASE_DIR / "metrics_catalog.yaml", "r", encoding="utf-8") as f:
@@ -42,18 +43,19 @@ class SemanticQuery(BaseModel):
 
 # 3. Калькулятор (SQL Builder)
 def execute_deterministic_calc(conn, query: SemanticQuery, user_region: str):
-    metric = next((m for m in CATALOG if m["metric_id"] == query.metric_id), None)
+    metric = next((m for m in CATALOG if m["metric_id"] == query.metric_id), None) # проверка наличия метрики в Каталоге
     if not metric:
         return {"error": "Метрика не найдена в каталоге"}
 
     where_clauses = []
     params = []
 
-    # Принудительный фильтр прав доступа
+    # Принудительный фильтр прав доступа по региону
     if user_region != "Все регионы (Финдиректор)":
         where_clauses.append("region = ?")
-        params.append(user_region)
+        params.append(user_region) # в проде берем параметры доступа из SSO
 
+    # формируем WHERE для SQL-запроса с учетом фильров из запроса пользователя
     for k, v in query.filters.items():
         where_clauses.append(f"{k} = ?")
         params.append(v)
@@ -75,19 +77,12 @@ def execute_deterministic_calc(conn, query: SemanticQuery, user_region: str):
     }
 
 
-# 4. Валидатор цифр в тексте ответа (Защита от галлюцинаций)
-def verify_numbers_in_text(text: str, expected_val: float) -> bool:
-    millions = round(expected_val / 1_000_000, 2)
-    return (
-        str(millions).replace(".", ",") in text
-        or str(millions) in text
-        or str(int(expected_val)) in text
-    )
-
+# 4. Валидатор цифр в тексте ответа (Защита от галлюцинаций) + гардрейл - можно пока без него
+# но тут должна быть проверка что в финальном ответе числа не перепутаны
 
 # --- Streamlit ---
 st.set_page_config(page_title="Enterprise AI Analyst MVP", layout="wide")
-st.title("Корпоративный ИИ-аналитик (Concept MVP)")
+st.title("Корпоративный ИИ-ассистент (MVP)")
 st.caption(
     "Архитектура: Каталог показателей (YAML) + Детерминированный SQL (DWH) + RAG по тикетам + RBAC"
 )
@@ -132,16 +127,12 @@ if st.button("Запустить анализ", type="primary"):
             f"**{millions} млн руб.** ({res['value']:,.0f} руб.).\n\n"
             f"Расчет выполнен по утвержденной методике каталога: выручка без НДС за вычетом себестоимости, возвратов и логистики."
         )
-
-        is_valid = verify_numbers_in_text(answer_text, res["value"])
-
+        
         col1, col2 = st.columns([1.2, 1])
         with col1:
             st.subheader("Ответ ИИ-аналитика")
             st.success(answer_text)
-            st.caption(
-                f"Проверка валидатора цифр (Guardrail): {'Пройдена' if is_valid else 'Ошибка'}"
-            )
+
         with col2:
             st.subheader("Под капотом (Explainability)")
             st.markdown("**1. Карточка из metrics_catalog.yaml:**")
@@ -153,7 +144,7 @@ if st.button("Запустить анализ", type="primary"):
     elif preset.startswith("2."):
         if user_role not in ["Все регионы (Финдиректор)", "Северо-Запад"]:
             st.error(
-                "Ошибка доступа (RBAC): Контрагент ООО «БалтСтройМеханизация» относится к региону «Северо-Запад». "
+                "Ошибка доступа: Контрагент ООО «БалтСтройМеханизация» относится к региону «Северо-Запад». "
                 "У вашей роли нет прав на просмотр этих данных."
             )
         else:
