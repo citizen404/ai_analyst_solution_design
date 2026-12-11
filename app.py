@@ -14,7 +14,7 @@ DATA_DIR = BASE_DIR / "data"
 # 1. Загрузка данных из файлов в локальный DWH (на SQLite)
 @st.cache_resource # не пересоздавать заново
 def init_dwh_from_files():
-    conn = sqlite3.connect(":memory:", check_same_thread=False) # поднимаем в памяти
+    conn = sqlite3.connect(":memory:", check_same_thread=False) # поднимаем в оперативной памяти
     df_sales = pd.read_csv(DATA_DIR / "mart_sales_daily.csv")
     df_sales.to_sql("mart_sales_daily", conn, index=False, if_exists="replace") # конвертация csv
     return conn
@@ -127,7 +127,7 @@ if st.button("Запустить анализ", type="primary"):
             f"**{millions} млн руб.** ({res['value']:,.0f} руб.).\n\n"
             f"Расчет выполнен по утвержденной методике каталога: выручка без НДС за вычетом себестоимости, возвратов и логистики."
         )
-        
+
         col1, col2 = st.columns([1.2, 1])
         with col1:
             st.subheader("Ответ ИИ-аналитика")
